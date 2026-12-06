@@ -22,11 +22,17 @@ X_train, X_test, y_train, y_test = train_test_split(
 print(X_train.shape)
 print(X_test.shape)
 
-train_path = DATA_DIR / "chronic_kidney_disease_train.csv"
-test_path = DATA_DIR / "chronic_kidney_disease_test.csv"
+train_path = DATA_DIR / "processed" / "chronic_kidney_disease_train.csv"
+test_path = DATA_DIR / "processed" / "chronic_kidney_disease_test.csv"
 
-X_train.to_csv(train_path, index=False)
-X_test.to_csv(test_path, index=False)
+
+train_data = pd.concat([X_train, y_train], axis=1)
+test_data = pd.concat([X_test, y_test], axis=1)
+
+
+
+train_data.to_csv(train_path, index=False)
+test_data.to_csv(test_path, index=False)
 
 
 print(pd.read_csv(train_path).shape)
