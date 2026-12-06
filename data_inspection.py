@@ -3,20 +3,11 @@ import contextlib
 import matplotlib.pyplot as plt
 from config import DATA_DIR
 
-
 INSPECTION_DIR = DATA_DIR / "inspected"
-train_path = DATA_DIR / "processed" / "chronic_kidney_disease_train.csv"
-df = pd.read_csv(train_path)
-for col in df.select_dtypes(include=["str"]).columns: #cleans up whitespace from dataframe
-        df[col] = df[col].str.strip()
-
-X = df.drop(columns=["class"])
-y = df["class"]
 
 
 
-
-def investigate_general():
+def investigate_general(X):
     print(X.head())
     print(X.shape)       # Dimensions
     print(X.info())      # Data types and non-null counts
@@ -26,24 +17,21 @@ def investigate_general():
         print(f"\n{col}")
         print(X[col].value_counts(dropna=False))
 
-
     print(X.select_dtypes(include="number").describe().T)
 
 
-def investigate_duplicates():
+def investigate_duplicates(df, X):
     print("\n--- DUPLICATES ---\n")
-    # Identical complete records
     print("Full duplicates:", df.duplicated().sum())
 
-    # Identical features, regardless of target
     feature_duplicates = X.duplicated(keep=False)
-
     print("Duplicate feature rows:", feature_duplicates.sum())
 
     if feature_duplicates.any():
         print(df[feature_duplicates].sort_values(by=list(X.columns)))
 
-def investigate_missing():
+
+def investigate_missing(X):
     print("\n--- MISSING VALUES ---\n")
     print("Total missing values:", X.isna().sum().sum())
 
@@ -53,7 +41,8 @@ def investigate_missing():
     print("\nMissing values per column (%):")
     print((X.isna().mean() * 100).round(1).sort_values(ascending=False))
 
-def investigate_categories():
+
+def investigate_categories(X):
     print("\n--- CATEGORICAL VALUES ---\n")
     expected_categories = {
         "rbc": ["normal", "abnormal"],
@@ -69,42 +58,44 @@ def investigate_categories():
     }
 
     for col, expected in expected_categories.items():
+        if col not in X.columns:
+            continue
+
         actual = X[col].dropna().unique()
         unexpected = [v for v in actual if v not in expected]
-
         print(f"{col}: unexpected values = {unexpected}")
 
-def investigate_suspicious():
+
+def investigate_suspicious(X):
     print("\n--- SUSPICIOUS VALUES ---\n")
 
-    # Sodium
-    print(X[X["sod"] < 100])
+    
+    thresholds = {
+        "sod": 100,
+        "pot": 10,
+        "sc": 20,
+        "bu": 200,
+        "bgr": 300
+    }
 
-    # Potassium
-    print(X[X["pot"] > 10])
+    for col, threshold in thresholds.items():
+        if col not in X.columns:
+            continue
+        if col == "sod":
+            suspicious = X[X[col] < threshold]
+        else:
+            suspicious = X[X[col] > threshold]
 
-    # Creatinine
-    print(X[X["sc"] > 20])
+        print(f"\n{col}:")
+        print(suspicious)
 
-    # Urea
-    print(X[X["bu"] > 200])
-
-    # Blood glucose
-    print(X[X["bgr"] > 300])
-
-    columns = ["sod", "pot", "sc", "bu", "bgr"]
-
-    for col in columns:
         X.boxplot(column=col)
         plt.title(col)
         plt.savefig(INSPECTION_DIR / f"{col}_boxplot.png", bbox_inches="tight")
         plt.close()
 
-    print(X.loc[X["sod"] < 100, ["sod", "age", "sc", "bu"]])
-    print(X.loc[X["pot"] > 10, ["pot", "age", "sc", "bu"]])
 
-
-def investigate_target():
+def investigate_target(y):
     print("\n--- TARGET DISTRIBUTION ---\n")
     print(y.value_counts(dropna=False))
 
@@ -113,13 +104,43 @@ def investigate_target():
         ~y.isin(["ckd", "notckd"])
     ].unique())
 
-if __name__ == "__main__":
+
+def inspect_dataframe(df, name="inspection_report", inspect_suspicious=False, inspect_categories=False):
     INSPECTION_DIR.mkdir(parents=True, exist_ok=True)
-    with open(INSPECTION_DIR / "inspection_report.txt", "w") as f:
+    # Split features and target if target exists
+
+    X = df.drop(columns=["class"]) if "class" in df.columns else df
+    y = df["class"] if "class" in df.columns else None
+
+
+
+
+    with open(INSPECTION_DIR / f"{name}.txt", "w") as f:
         with contextlib.redirect_stdout(f):
-            investigate_general()
-            investigate_duplicates()
-            investigate_missing()
-            investigate_categories()
-            investigate_suspicious()
-            investigate_target()
+            investigate_general(X)
+            investigate_duplicates(df, X)
+            investigate_missing(X)
+
+            if inspect_categories:
+                investigate_categories(X)
+
+            if inspect_suspicious:
+                investigate_suspicious(X)
+
+            if y is not None:
+                investigate_target(y)
+
+
+
+if __name__ == "__main__":
+    df = pd.read_csv(
+        DATA_DIR / "processed" / "chronic_kidney_disease_train.csv"
+    )
+
+
+    inspect_dataframe(
+        df,
+        name="raw_data",
+        inspect_suspicious=True,
+        inspect_categories=True
+    )

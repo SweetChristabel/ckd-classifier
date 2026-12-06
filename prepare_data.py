@@ -12,16 +12,20 @@ X = chronic_kidney_disease.data.features
 y = chronic_kidney_disease.data.targets 
   
 
+# Strip whitespace from categorical/string columns
+for col in X.select_dtypes(include=["object", "str"]).columns:
+    X[col] = X[col].str.strip()
+for col in y.select_dtypes(include=["object", "str"]).columns:
+    y[col] = y[col].str.strip()
+
+
+
 X_train, X_test, y_train, y_test = train_test_split(
     X, y,
     test_size=TEST_SIZE,
     random_state=RANDOM_STATE,
     stratify=y
 )
-
-print(X_train.shape)
-print(X_test.shape)
-
 train_path = DATA_DIR / "processed" / "chronic_kidney_disease_train.csv"
 test_path = DATA_DIR / "processed" / "chronic_kidney_disease_test.csv"
 
