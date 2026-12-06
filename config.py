@@ -1,3 +1,5 @@
+from pathlib import Path
+
 # Reproducibility
 RANDOM_STATE = 69420
 
@@ -16,5 +18,7 @@ CATEGORICAL_IMPUTER_STRATEGY = "most_frequent"
 ZERO_DIVISION = 0
 
 # Paths
-DATA_DIR = "data/processed"
-RESULTS_DIR = "results"
+PROJECT_ROOT = Path(__file__).resolve().parent
+
+DATA_DIR = PROJECT_ROOT / "data" / "processed"
+RESULTS_DIR = PROJECT_ROOT / "results"

@@ -1,6 +1,8 @@
+import pandas as pd
+
 from ucimlrepo import fetch_ucirepo
 from sklearn.model_selection import train_test_split
-from config import RANDOM_STATE, TEST_SIZE
+from config import DATA_DIR, RANDOM_STATE, TEST_SIZE
   
 # fetch dataset 
 chronic_kidney_disease = fetch_ucirepo(id=336) 
@@ -17,13 +19,15 @@ X_train, X_test, y_train, y_test = train_test_split(
     stratify=y
 )
 
+print(X_train.shape)
+print(X_test.shape)
 
-with open('data/chronic_kidney_disease_train.csv', 'w') as f:
-    X_train.to_csv(f, index=False)
-    f.write('\n')
-    y_train.to_csv(f, index=False)
+train_path = DATA_DIR / "chronic_kidney_disease_train.csv"
+test_path = DATA_DIR / "chronic_kidney_disease_test.csv"
 
-with open('data/chronic_kidney_disease_test.csv', 'w') as f:
-    X_test.to_csv(f, index=False)
-    f.write('\n')
-    y_test.to_csv(f, index=False)
+X_train.to_csv(train_path, index=False)
+X_test.to_csv(test_path, index=False)
+
+
+print(pd.read_csv(train_path).shape)
+print(pd.read_csv(test_path).shape)
