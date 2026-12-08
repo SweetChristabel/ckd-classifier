@@ -1,5 +1,5 @@
 import numpy as np
-
+from sklearn.base import BaseEstimator, TransformerMixin    
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
@@ -18,10 +18,27 @@ CATEGORICAL_FEATURES = [
     "dm", "cad", "appet", "pe", "ane"
 ]
 
+class InvalidValueHandler(BaseEstimator, TransformerMixin):
+
+    def fit(self, X, y=None):
+        return self
+
+    def transform(self, X):
+        X = X.copy()
+
+        X.loc[X["sod"] < 100, "sod"] = np.nan
+        X.loc[X["pot"] > 10, "pot"] = np.nan
+
+        return X
+
+    def get_feature_names_out(self, input_features=None):
+        return input_features
+
 
 def build_preprocessor():
 
     numeric_pipeline = Pipeline([
+        ("invalid_values", InvalidValueHandler()),
         ("imputer", SimpleImputer(strategy="median")),
         ("scaler", StandardScaler())
     ])
@@ -35,9 +52,5 @@ def build_preprocessor():
         ("numeric", numeric_pipeline, NUMERIC_FEATURES),
         ("categorical", categorical_pipeline, CATEGORICAL_FEATURES)
     ])
-
-
-
-    preprocessor.set_output(transform="pandas")
 
     return preprocessor

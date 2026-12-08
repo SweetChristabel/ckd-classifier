@@ -23,4 +23,11 @@ X_train_processed = preprocessor.fit_transform(X_train)
 #X_test_processed = preprocessor.transform(X_test)
 
 # 4. Inspect processed training data
+
+X_train_processed = pd.DataFrame(
+    X_train_processed,
+    columns=preprocessor.get_feature_names_out(),
+    index=X_train.index
+)
+
 inspect_dataframe(X_train_processed, name="processed_train_data")

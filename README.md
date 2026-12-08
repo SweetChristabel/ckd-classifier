@@ -129,7 +129,7 @@ high creatinine, urea and blood glucose measurements. However, extreme
 values alone were not considered sufficient evidence of invalid data.
 These observations were therefore retained.
 
-### 2.4 Summary and Next Steps
+### 2.4 Conclusion
 
 The inspection established that the dataset contains substantial
 missingness, a small number of formatting inconsistencies and three
@@ -144,9 +144,177 @@ The following cleaning decisions were established:
     establishes that they are invalid.
 -   Preserve observations with missing values for subsequent imputation.
 
-The next stage is to implement these deterministic cleaning rules and
-construct a scikit-learn preprocessing pipeline. The pipeline will
-handle numerical imputation and scaling, as well as categorical
-imputation and encoding. These transformations will be fitted within the
-cross-validation process to prevent information leakage between training
-and validation data.
+
+
+# 3. Preprocessing Pipeline and Validation
+
+## 3.1 Purpose
+
+Following data preparation and inspection, a preprocessing pipeline was
+implemented to prepare the Chronic Kidney Disease dataset for machine
+learning.
+
+The pipeline handles implausible measurements, missing values, numerical
+scaling and categorical encoding. It was implemented using
+scikit-learn's `Pipeline` and `ColumnTransformer` classes to ensure that
+the transformations are consistent and reusable.
+
+## 3.2 Pipeline Implementation
+
+The dataset contains 24 input features, divided into 14 numerical and 10
+categorical features. Since these feature types require different
+preprocessing methods, separate pipelines were created for each group.
+
+### 3.2.1 Numerical Features
+
+The numerical pipeline consists of three steps:
+
+1.  **Invalid-value handling:** A custom transformer replaces
+    measurements identified as implausible with missing values (`NaN`).
+2.  **Missing-value imputation:** Missing values are replaced using the
+    median of the respective feature.
+3.  **Standardisation:** Numerical features are scaled using
+    `StandardScaler`.
+
+During the initial data investigation, several unusually high or low
+measurements were identified. Further examination led to the conclusion
+that two types of measurements were sufficiently implausible to be
+treated as erroneous:
+
+-   Sodium (`sod`) values below 100.
+-   Potassium (`pot`) values above 10.
+
+These values were replaced with `NaN` rather than corrected manually,
+since there was insufficient evidence to establish their intended
+values.
+
+Other extreme measurements, including creatinine (`sc`), urea (`bu`) and
+glucose (`bgr`), were retained. Although some observations were
+unusually high, they could represent genuine medical measurements and
+were not considered sufficiently implausible to justify removal.
+
+Median imputation was selected because it is less sensitive to extreme
+values than mean imputation. Standardisation transforms the numerical
+features to have a mean of approximately zero and a standard deviation
+of approximately one.
+
+### 3.2.2 Categorical Features
+
+The categorical pipeline consists of two steps:
+
+1.  **Missing-value imputation:** Missing values are replaced with the
+    most frequently occurring value in the respective feature.
+2.  **One-hot encoding:** Categorical values are converted into separate
+    binary columns using `OneHotEncoder`.
+
+The encoder was configured with `handle_unknown="ignore"`, allowing the
+pipeline to handle previously unseen categories when transforming new
+data without producing an error.
+
+### 3.2.3 Combining the Pipelines
+
+The numerical and categorical pipelines are combined using a
+`ColumnTransformer`, which applies each pipeline to its corresponding
+feature columns.
+
+The preprocessor returns a numerical array. Feature names are retrieved
+using `get_feature_names_out()` and restored when converting the result
+into a pandas DataFrame in the main script. This allows the existing
+data inspection functionality to be reused without making the
+preprocessing implementation dependent on pandas-specific output
+formatting.
+
+## 3.3 Applying the Preprocessor
+
+The preprocessor was fitted and applied to the training features using
+`fit_transform()`.
+
+This means that the imputation values and scaling parameters were
+learned exclusively from the training data. The same fitted
+transformations can subsequently be reused without recalculating these
+parameters.
+
+The test dataset was deliberately left untouched at this stage. It will
+only be transformed when the model development and selection process is
+complete, prior to the final model evaluation.
+
+## 3.4 Validation of the Processed Data
+
+After applying the pipeline, the transformed training data was inspected
+using the previously implemented data inspection functionality.
+
+The resulting dataset contains 320 observations and 34 features,
+compared to the original 24 input features. The increase in feature
+count is a result of one-hot encoding: the 10 categorical features were
+expanded into 20 binary columns, while the 14 numerical features
+remained separate.
+
+The inspection produced the following results:
+
+  Validation                               Result
+  ------------------------------ ----------------
+  Observations                                320
+  Numerical features                           14
+  Encoded categorical features                 20
+  Total features                               34
+  Missing values                                0
+  Duplicate rows                                0
+  Data types                       34 × `float64`
+
+### 3.4.1 Missing Values and Invalid Measurements
+
+All missing values were successfully handled by the imputation steps.
+The inspection confirmed that the transformed dataset contains no
+remaining missing values.
+
+The invalid-value handler also successfully replaced the identified
+sodium and potassium measurements before imputation. This can be
+observed in the changed standardised ranges for these features compared
+with the initial preprocessing results.
+
+### 3.4.2 Numerical Scaling
+
+The numerical features showed means very close to zero and standard
+deviations of approximately 1.001566.
+
+This is consistent with the expected behaviour of `StandardScaler`. The
+slight difference from exactly 1 is due to pandas reporting the sample
+standard deviation rather than the population standard deviation.
+
+Some numerical features still contain relatively extreme standardised
+values. For example:
+
+  Feature               Minimum   Maximum
+  ------------------- --------- ---------
+  Creatinine (`sc`)       -0.46     11.81
+  Urea (`bu`)             -1.09      6.36
+  Glucose (`bgr`)         -1.60      4.41
+  Sodium (`sod`)          -5.16      3.77
+  Potassium (`pot`)       -2.74      4.79
+
+These values do not indicate a failure in the preprocessing pipeline.
+Standardisation changes the scale of the data but does not remove or
+limit outliers. The extreme values remaining in the data were retained
+because they were not considered sufficiently implausible to be treated
+as erroneous.
+
+Removing invalid measurements also changes the mean and standard
+deviation used by `StandardScaler`. Consequently, the standardised
+values of the remaining observations can change even when their original
+measurements remain unchanged.
+
+### 3.4.3 Categorical Encoding
+
+All ten categorical features were successfully encoded into binary
+columns, resulting in 20 encoded features.
+
+The earlier whitespace-related inconsistency in the `dm` feature had
+also been resolved during data preparation. The encoded output contains
+only the expected `dm_no` and `dm_yes` columns.
+
+### 3.4.4 Duplicate Rows
+
+The inspection found no duplicate rows in the processed dataset. No
+duplicate observations were introduced by the preprocessing operations.
+
+
