@@ -4,6 +4,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.svm import SVC
 
 from sklearn.pipeline import Pipeline
+from config import RANDOM_STATE
 from preprocessing import build_preprocessor
 
 def build_model_pipeline(classifier):
@@ -15,9 +16,9 @@ def build_model_pipeline(classifier):
 def get_models():
     return {
         "dummy": build_model_pipeline(DummyClassifier(strategy="most_frequent")),
-        "logistic_regression": build_model_pipeline(LogisticRegression(max_iter=1000)),
-        "perceptron": build_model_pipeline(Perceptron(max_iter=1000)),
-        "random_forest": build_model_pipeline(RandomForestClassifier()),
+        "logistic_regression": build_model_pipeline(LogisticRegression(max_iter=10000, random_state=RANDOM_STATE)),
+        "perceptron": build_model_pipeline(Perceptron(max_iter=1000, random_state=RANDOM_STATE)),
+        "random_forest": build_model_pipeline(RandomForestClassifier(random_state=RANDOM_STATE)),
         "svm": build_model_pipeline(SVC())
     }
 
@@ -25,8 +26,8 @@ def get_param_grids():
     return {
         "logistic_regression": {
             "classifier__C": [0.01, 0.1, 1, 10, 100],
-            "classifier__l1_ratio": [0, 1],
-            "classifier__solver": ["liblinear"]
+            "classifier__l1_ratio": [0, 0.5, 1],
+            "classifier__solver": ["saga"]
         },
 
         "perceptron": {

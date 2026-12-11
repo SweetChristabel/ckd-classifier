@@ -1,9 +1,23 @@
-from sklearn.metrics import confusion_matrix, classification_report, accuracy_score, precision_score, recall_score, f1_score
+from sklearn.metrics import make_scorer, confusion_matrix, classification_report, accuracy_score, precision_score, recall_score, f1_score
 from sklearn.model_selection import StratifiedKFold, cross_validate, GridSearchCV
 from pathlib import Path
-from config import RANDOM_STATE, CV_FOLDS, CV_SCORING
-from models import build_model_pipeline, get_models, get_param_grids
+from config import RANDOM_STATE, CV_FOLDS, ZERO_DIVISION
+from models import get_models, get_param_grids
 import pandas as pd
+
+CV_SCORING = {
+    "accuracy": "accuracy",
+    "precision_macro": make_scorer(
+        precision_score, average="macro", zero_division=ZERO_DIVISION
+    ),
+    "recall_macro": make_scorer(
+        recall_score, average="macro", zero_division=ZERO_DIVISION
+    ),
+    "f1_macro": make_scorer(
+        f1_score, average="macro", zero_division=ZERO_DIVISION
+    )
+}
+
 
 def get_cv():
     return StratifiedKFold(n_splits=CV_FOLDS, shuffle=True, random_state=RANDOM_STATE)
@@ -180,13 +194,13 @@ def run_final_evaluation(
     metrics = {
         "accuracy": accuracy_score(y_test, y_pred),
         "precision_macro": precision_score(
-            y_test, y_pred, average="macro"
+            y_test, y_pred, average="macro", zero_division=ZERO_DIVISION
         ),
         "recall_macro": recall_score(
-            y_test, y_pred, average="macro"
+            y_test, y_pred, average="macro", zero_division=ZERO_DIVISION
         ),
         "f1_macro": f1_score(
-            y_test, y_pred, average="macro"
+            y_test, y_pred, average="macro", zero_division=ZERO_DIVISION
         )
     }
 
@@ -201,7 +215,7 @@ def run_final_evaluation(
             y_test, y_pred, labels=model.classes_
         ),
         "classification_report": classification_report(
-            y_test, y_pred, output_dict=True
+            y_test, y_pred, output_dict=True, zero_division=ZERO_DIVISION
         )
     }
 
