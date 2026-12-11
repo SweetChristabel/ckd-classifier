@@ -1,7 +1,6 @@
 import pandas as pd
 
-from preprocessing import build_preprocessor
-from data_inspection import inspect_dataframe
+from models import get_models, build_model_pipeline
 
 
 
@@ -15,19 +14,21 @@ y_train = pd.read_csv(
 )["class"]
 #y_test = pd.read_csv(...)
 
-# 2. Build preprocessing pipeline
-preprocessor = build_preprocessor()
+# 2. Get classifier models
+models = get_models()
 
 # 3. Fit on training data, transform both
-X_train_processed = preprocessor.fit_transform(X_train)
-#X_test_processed = preprocessor.transform(X_test)
+pipeline = models["logistic_regression"]
+pipeline.fit(X_train, y_train)
+
 
 # 4. Inspect processed training data
 
-X_train_processed = pd.DataFrame(
-    X_train_processed,
-    columns=preprocessor.get_feature_names_out(),
-    index=X_train.index
-)
+y_pred = pipeline.predict(X_train)
 
-inspect_dataframe(X_train_processed, name="processed_train_data")
+results = pd.DataFrame({
+    "actual": y_train,
+    "predicted": y_pred
+})
+
+print((results["actual"] == results["predicted"]).value_counts())

@@ -5,7 +5,7 @@ from sklearn.pipeline import Pipeline
 from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
-
+import pandas as pd
 
 NUMERIC_FEATURES = [
     "age", "bp", "sg", "al", "su",
@@ -38,7 +38,6 @@ class InvalidValueHandler(BaseEstimator, TransformerMixin):
 def build_preprocessor():
 
     numeric_pipeline = Pipeline([
-        ("invalid_values", InvalidValueHandler()),
         ("imputer", SimpleImputer(strategy="median")),
         ("scaler", StandardScaler())
     ])
@@ -48,9 +47,14 @@ def build_preprocessor():
         ("encoder", OneHotEncoder(handle_unknown="ignore", sparse_output=False))
     ])
 
-    preprocessor = ColumnTransformer([
+    column_transformer = ColumnTransformer([
         ("numeric", numeric_pipeline, NUMERIC_FEATURES),
         ("categorical", categorical_pipeline, CATEGORICAL_FEATURES)
+    ])
+
+    preprocessor = Pipeline([
+        ("invalid_values", InvalidValueHandler()),
+        ("column_transformer", column_transformer)
     ])
 
     return preprocessor
