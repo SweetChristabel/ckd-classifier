@@ -1,60 +1,66 @@
 import pandas as pd
-
-from models import get_models, get_param_grids
-from evaluation import evaluate_model, hyperparameter_tuning, save_model_selection_results
-from config import CV_SCORING
-
-rawdata = pd.read_csv("data/processed/chronic_kidney_disease_train.csv")
-# 1. Load prepared data
-X_train = rawdata.drop(columns=["class"])
-#X_test = pd.read_csv(...)
-y_train = rawdata["class"]
-#y_test = pd.read_csv(...)
+from prepare_data import prepare_data
+from evaluation import run_evaluation, run_final_evaluation
 
 
+def prepare_data(): #Save python import data to csv, split train and test data
+    data_info = prepare_data()
+
+    print(f"Data prepared and saved to {data_info['train_path']} and {data_info['test_path']}.")
+    print(f"Train shape: {data_info['train_shape']}, Test shape: {data_info['test_shape']}")
+
+def load_prepared_data():
+
+    traindata = pd.read_csv("data/processed/chronic_kidney_disease_train.csv")
+    testdata = pd.read_csv("data/processed/chronic_kidney_disease_test.csv")
+
+    X_train = traindata.drop(columns=["class"])
+    X_test = testdata.drop(columns=["class"])
+    y_train = traindata["class"]
+    y_test = testdata["class"]
+
+    return X_train, X_test, y_train, y_test
 
 
 
-models = get_models()
-results = {}
+def preprocess_data():
+    pass
 
-for name, model in models.items():
-    print(f"Evaluating {name}...")
-    cv_results = evaluate_model(model, X_train, y_train)
-    results[name] = {
-        metric: cv_results[f"test_{metric}"].mean()
-        for metric in CV_SCORING
-    }
+def inspect_data():
+    pass
 
-param_grids = get_param_grids()
-tuning_results = {}
 
-for name, model in models.items():
-    if name not in param_grids: #dummy
-        continue
-    print(f"Tuning {name}...")
 
-    search = hyperparameter_tuning(
-        model,
-        param_grids[name],
+
+
+
+
+
+
+def main():
+
+    #prepare_data()     # RUN JUST ONCE to prepare and save the data in your system.
+    X_train, X_test, y_train, y_test = load_prepared_data()
+
+
+
+    #run_evaluation(X_train, y_train, export_results=False)  # Uncomment to run model evaluation and save results
+
+    
+    final_results = run_final_evaluation(
         X_train,
-        y_train
+        y_train,
+        X_test,
+        y_test,
+        model_name="svm",
+        best_params={
+            "classifier__C": 1,
+            "classifier__kernel": "poly",
+            "classifier__gamma": "scale"
+        }
     )
 
-    tuning_results[name] = {
-        "best_score": search.best_score_,
-        "best_params": search.best_params_,
-        "cv_results": pd.DataFrame(search.cv_results_)
-    }
+    print(final_results["metrics"])
 
-
-for name, result in tuning_results.items():
-    cv = result["cv_results"]
-    best = cv.loc[cv["rank_test_f1_macro"] == 1]
-
-    print(f"\n{name}")
-    print(best[
-        ["params", "mean_test_f1_macro", "std_test_f1_macro"]
-    ])
-
-save_model_selection_results(results, tuning_results)
+if __name__ == "__main__":
+    main()

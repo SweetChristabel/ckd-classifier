@@ -1,0 +1,2 @@
+model,best_params,accuracy,precision_macro,recall_macro,f1_macro
+svm,"{'classifier__C': 1, 'classifier__kernel': 'poly', 'classifier__gamma': 'scale'}",0.975,0.96875,0.98,0.9736668861092824
