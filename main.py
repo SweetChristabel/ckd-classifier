@@ -1,7 +1,8 @@
 import pandas as pd
 
-from models import get_models, build_model_pipeline
-
+from models import get_models
+from evaluation import evaluate_model
+from config import CV_SCORING
 
 
 # 1. Load prepared data
@@ -14,21 +15,25 @@ y_train = pd.read_csv(
 )["class"]
 #y_test = pd.read_csv(...)
 
-# 2. Get classifier models
+
+
+
+
 models = get_models()
+results = {}
 
-# 3. Fit on training data, transform both
-pipeline = models["logistic_regression"]
-pipeline.fit(X_train, y_train)
+for name, model in models.items():
+    print(f"Evaluating {name}...")
+    cv_results = evaluate_model(model, X_train, y_train)
+    results[name] = {
+        metric: cv_results[f"test_{metric}"].mean()
+        for metric in CV_SCORING
+    }
 
 
-# 4. Inspect processed training data
+results_df = pd.DataFrame.from_dict(
+    results,
+    orient="index"
+)
 
-y_pred = pipeline.predict(X_train)
-
-results = pd.DataFrame({
-    "actual": y_train,
-    "predicted": y_pred
-})
-
-print((results["actual"] == results["predicted"]).value_counts())
+print(results_df.round(4))

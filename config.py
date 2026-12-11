@@ -8,7 +8,7 @@ TEST_SIZE = 0.2
 
 # Cross-validation
 CV_FOLDS = 5
-CV_SCORING = "f1"
+CV_SCORING = ["accuracy", "precision_macro", "recall_macro", "f1_macro"]
 
 # Preprocessing
 NUMERIC_IMPUTER_STRATEGY = "median"
