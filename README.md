@@ -317,4 +317,192 @@ only the expected `dm_no` and `dm_yes` columns.
 The inspection found no duplicate rows in the processed dataset. No
 duplicate observations were introduced by the preprocessing operations.
 
+# 4. Model Training and Baseline Evaluation
 
+## 4.1 Model Selection
+
+After completing the data inspection and preprocessing stages, the next
+step was to train and compare several classification models.
+
+A baseline model was included to establish a reference point for
+evaluating the performance of the more advanced classifiers. The
+baseline used `DummyClassifier` with the `most_frequent` strategy,
+meaning that it always predicts the most common class in the training
+data.
+
+Four additional classification algorithms were selected:
+
+-   Logistic Regression
+-   Perceptron
+-   Random Forest
+-   Support Vector Machine (SVM)
+
+Each classifier was incorporated into a scikit-learn `Pipeline`, with
+the preprocessing pipeline as its first step and the classifier as its
+final step. This ensures that preprocessing is performed as part of
+model fitting rather than independently beforehand.
+
+## 4.2 Cross-Validation
+
+The models were initially evaluated using five-fold stratified
+cross-validation on the training set.
+
+`StratifiedKFold` was used with shuffling enabled and a fixed random
+state to ensure reproducible splits. Stratification preserves
+approximately the same class distribution across the folds.
+
+The preprocessing pipeline was included in each model pipeline passed to
+cross-validation. Consequently, imputation, scaling and categorical
+encoding were fitted independently within each training fold. This
+prevents information from the validation folds from influencing the
+preprocessing parameters.
+
+## 4.3 Evaluation Metrics
+
+The models were evaluated using four metrics:
+
+-   **Accuracy:** The proportion of all predictions that were correct.
+-   **Macro precision:** Precision calculated independently for each
+    class and averaged equally.
+-   **Macro recall:** Recall calculated independently for each class and
+    averaged equally.
+-   **Macro F1-score:** The harmonic mean of precision and recall,
+    calculated for each class and averaged equally.
+
+Macro-averaged metrics were included to give both classes equal
+importance, regardless of their representation in the dataset.
+
+## 4.4 Baseline Results
+
+The initial cross-validation results are presented below.
+
+  Model                   Accuracy   Precision (macro)   Recall (macro)   F1 (macro)
+  --------------------- ---------- ------------------- ---------------- ------------
+  Dummy                     0.6250              0.3125           0.5000       0.3846
+  Logistic Regression       0.9906              0.9883           0.9925       0.9901
+  Perceptron                0.9813              0.9766           0.9850       0.9803
+  Random Forest             0.9906              0.9912           0.9892       0.9899
+  SVM                       0.9906              0.9883           0.9925       0.9901
+
+The baseline model performed considerably worse than the other
+classifiers. This demonstrates that the dataset contains useful
+predictive information that the trained models are able to capture.
+
+All four trained classifiers achieved high cross-validation scores,
+although their performance differed slightly. These initial results
+provided a basis for further optimisation through hyperparameter tuning.
+
+# 5. Hyperparameter Optimisation
+
+## 5.1 Method
+
+After the initial model comparison, hyperparameter tuning was performed
+on the four trained classifiers.
+
+`GridSearchCV` was used to evaluate predefined combinations of
+hyperparameters through five-fold stratified cross-validation. The
+complete model pipeline was passed to the search procedure, ensuring
+that preprocessing was repeated independently for each fold.
+
+The search evaluated multiple performance metrics, with macro F1-score
+selected as the optimisation criterion through `refit="f1_macro"`.
+
+For each classifier, the search recorded the mean and standard deviation
+of the cross-validation scores, the individual fold scores, and the
+corresponding hyperparameter combinations.
+
+## 5.2 Hyperparameter Search Spaces
+
+The following hyperparameters were investigated:
+
+**Logistic Regression** - Regularisation strength (`C`): 0.01, 0.1, 1,
+10, 100. - `l1_ratio`: 0 and 1. - Solver: `liblinear`.
+
+**Perceptron** - Regularisation strength (`alpha`): 0.0001, 0.001, 0.01,
+0.1. - Penalty: none, L1, L2 and elastic net.
+
+**Random Forest** - Number of estimators: 50, 100 and 200. - Maximum
+tree depth: unlimited, 5, 10 and 20. - Minimum samples required to split
+a node: 2, 5 and 10. - Minimum samples per leaf: 1, 2 and 4.
+
+**Support Vector Machine** - Kernel: linear, radial basis function (RBF)
+and polynomial. - Regularisation strength (`C`): 0.1, 1, 10 and 100. -
+Gamma: `scale` and `auto` for the RBF and polynomial kernels.
+
+## 5.3 Tuning Results
+
+The best configurations for each classifier are summarised below.
+
+  ----------------------------------------------------------------------------
+  Model           Best                 Mean CV F1 (macro)   Standard deviation
+                  hyperparameters                         
+  --------------- ------------------ -------------------- --------------------
+  Logistic        C=1, l1_ratio=0,               0.990129             0.013141
+  Regression      solver=liblinear                        
+
+  Perceptron      alpha=0.001,                   0.983516             0.010379
+                  penalty=l1                              
+
+  Random Forest   50 estimators,                 0.993331             0.008168
+                  depth=10, min                           
+                  split=5, min                            
+                  leaf=2                                  
+
+  SVM             C=1, polynomial                0.996693             0.006613
+                  kernel,                                 
+                  gamma=scale                             
+  ----------------------------------------------------------------------------
+
+The results show that hyperparameter tuning improved the best
+cross-validation F1-score for Random Forest and SVM compared with their
+initial configurations. Logistic Regression retained the same best
+score, while the Perceptron achieved a slightly higher score than in its
+initial evaluation.
+
+Some parameter combinations produced identical best scores. For example,
+two SVM configurations achieved the same mean F1-score and standard
+deviation. GridSearchCV selected one of these configurations as its best
+estimator.
+
+The full cross-validation results, including individual fold scores and
+all tested parameter combinations, were exported to CSV files for
+documentation and further analysis.
+
+# 6. Model Selection
+
+## 6.1 Comparison of Tuned Models
+
+The tuned models were compared primarily on their mean cross-validation
+macro F1-score. The standard deviation was also considered as an
+indication of how consistently each configuration performed across the
+five folds.
+
+The Support Vector Machine achieved the highest mean macro F1-score of
+0.996693, with a standard deviation of 0.006613. It therefore
+demonstrated both the strongest average performance and the lowest
+variation among the four tuned models.
+
+Random Forest was the closest competitor, with a mean macro F1-score of
+0.993331. Logistic Regression and Perceptron achieved slightly lower
+scores.
+
+## 6.2 Selected Model
+
+Based on the cross-validation results, the Support Vector Machine was
+selected for final evaluation.
+
+The selected configuration was:
+
+-   Classifier: `SVC`
+-   Kernel: `poly`
+-   Regularisation parameter (`C`): 1
+-   Gamma: `scale`
+
+A second configuration, using `C=10` and `gamma=auto`, achieved an
+identical cross-validation score. The configuration selected by
+GridSearchCV was retained.
+
+The difference between SVM and Random Forest was relatively small, so
+the results should not be interpreted as evidence that SVM is
+universally superior. The selection is based specifically on the
+performance observed during this experiment.
